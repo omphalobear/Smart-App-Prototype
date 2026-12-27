@@ -45,6 +45,7 @@
     </section>
     <p id="error" class="notice error" role="alert" hidden></p>
     <div id="record" hidden>
+      <p><a class="button-link" href="./medications.html">View medications</a></p>
       <section class="card" aria-labelledby="patient-heading">
         <h2 id="patient-heading">Patient</h2>
         <dl>
@@ -74,11 +75,6 @@
       <section id="allergies-section" class="card" aria-labelledby="allergies-heading" hidden>
         <h2 id="allergies-heading">Allergies</h2>
         <ul id="allergies-list" class="data-list"></ul>
-      </section>
-      <section id="medications-section" class="card" aria-labelledby="medications-heading" hidden>
-        <h2 id="medications-heading">Medications</h2>
-        <ul id="medications-list" class="data-list"></ul>
-        <p><a class="button-link" href="./medications.html">View medications</a></p>
       </section>
       <section id="immunizations-section" class="card" aria-labelledby="immunizations-heading" hidden>
         <h2 id="immunizations-heading">Immunizations</h2>
@@ -124,7 +120,6 @@
       return Promise.all([
         search(client, "Condition", patientId),
         search(client, "AllergyIntolerance", patientId),
-        search(client, "MedicationRequest", patientId),
         search(client, "Immunization", patientId),
         searchObservations(client, patientId)
       ]).then(function (rows) {
@@ -132,9 +127,8 @@
           patient: patient,
           problems: rows[0],
           allergies: rows[1],
-          medications: rows[2],
-          immunizations: rows[3],
-          results: rows[4]
+          immunizations: rows[2],
+          results: rows[3]
         };
       });
     }
@@ -174,11 +168,9 @@
       });
       var latestProblems = latestResources(data.problems, ["recordedDate", "onsetDateTime", "onsetPeriod.start", "meta.lastUpdated"]);
       var latestAllergies = latestResources(data.allergies, ["recordedDate", "lastOccurrence", "meta.lastUpdated"]);
-      var currentMedications = data.medications.filter(isCurrentMedication);
       var categories = [
         ["problems-section", "problems-list", latestProblems, function (item) { return codeText(item.code) || "Problem"; }],
         ["allergies-section", "allergies-list", latestAllergies, function (item) { return codeText(item.code) || "Allergy"; }],
-        ["medications-section", "medications-list", currentMedications, medicationName],
         ["immunizations-section", "immunizations-list", data.immunizations, function (item) { return codeText(item.vaccineCode) || "Immunization"; }],
         ["summary-results-section", "summary-results-list", otherResults, resultLine]
       ];
@@ -207,11 +199,6 @@
       return 0;
     }
 
-    // This reads MedicationRequest.status; the student should see active medications only.
-    function isCurrentMedication(resource) {
-      return resource.status === "active";
-    }
-
     // This checks Observation.code against the requested LOINC codes; the student should see only matching results.
     function hasRequestedCode(observation, codes) {
       return (observation.code && observation.code.coding || []).some(function (coding) {
@@ -235,13 +222,6 @@
         list.appendChild(li);
       });
       return items.length;
-    }
-
-    // This displays medicationCodeableConcept or medicationReference.display; the student should see a medication name or fallback.
-    function medicationName(resource) {
-      return codeText(resource.medicationCodeableConcept)
-        || (resource.medicationReference && resource.medicationReference.display)
-        || "Medication not named";
     }
 
     // This reads a CodeableConcept's text or first coding display/code; the student should see a human-readable category item.
