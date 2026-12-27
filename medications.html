@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Medications | SMART Patient App</title>
+  <script src="https://cdn.jsdelivr.net/npm/fhirclient@3.0.1/bundle/fhir-client.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 1rem; color: #17212b; background: #f4f7f9; font: 1rem/1.55 system-ui, sans-serif; }
+    main { max-width: 48rem; margin: 0 auto; }
+    h1 { font-size: clamp(1.7rem, 5vw, 2.25rem); line-height: 1.2; }
+    section.card { margin: 1.25rem 0; padding: 1rem 1.25rem; background: #fff; border: 1px solid #cbd5dc; border-radius: .6rem; }
+    .data-list { margin: .25rem 0 0; padding-left: 1.25rem; }
+    .data-list li { margin: .35rem 0; }
+    .notice { padding: .75rem 1rem; border-left: 4px solid #526b7a; background: #edf2f5; }
+    .error { border-left-color: #9b2c2c; background: #fff1f0; }
+    a { color: #075a91; text-underline-offset: .15em; }
+    a:focus-visible { outline: 3px solid #165d91; outline-offset: 3px; }
+    [hidden] { display: none !important; }
+    @media (max-width: 30rem) { body { padding: .75rem; } section.card { padding: .9rem; } }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Medications</h1>
+    <section id="signed-out" class="card" aria-label="Sign in">
+      <p>Sign in as the patient to view current medications from the SMART sandbox.</p>
+      <p><a href="./launch.html">Sign in</a></p>
+    </section>
+    <p id="error" class="notice error" role="alert" hidden></p>
+    <section id="medication-record" class="card" aria-labelledby="medications-heading" hidden>
+      <h2 id="medications-heading">Current medications</h2>
+      <p id="loading" class="notice" role="status">Loading current medications…</p>
+      <p id="empty" class="notice" hidden>No current medications were found for this patient.</p>
+      <p id="medication-error" class="notice error" role="alert" hidden>We could not load current medications. Please try again.</p>
+      <ul id="medication-list" class="data-list" hidden></ul>
+    </section>
+    <p><a href="./index.html">Back to patient record</a></p>
+    <p><a href="./" id="sign-out">Sign out</a></p>
+  </main>
+  <script>
+    // This restores the authorized SMART client and requests medications for its patient; the student should see current medications or a clear empty state.
+    FHIR.oauth2.ready().then(loadMedications).catch(function () {
+      showError("We could not open medications. Please sign in again.");
+    });
+
+    document.getElementById("sign-out").addEventListener("click", function (event) {
+      event.preventDefault();
+      sessionStorage.clear();
+      location.href = "./";
+    });
+
+    // This searches MedicationRequest with the authorized patient's ID and keeps active requests; the student should see the same current medication names as the patient record.
+    function loadMedications(client) {
+      document.getElementById("signed-out").hidden = true;
+      document.getElementById("medication-record").hidden = false;
+      var patientId = client.patient.id;
+      return client.request("MedicationRequest?patient=" + encodeURIComponent(patientId) + "&_count=100")
+        .then(function (bundle) {
+          var resources = ((bundle && bundle.entry) || []).map(function (entry) { return entry && entry.resource; })
+            .filter(function (resource) { return resource && resource.status === "active"; });
+          showMedications(resources);
+        })
+        .catch(function () {
+          document.getElementById("loading").hidden = true;
+          document.getElementById("medication-error").hidden = false;
+        });
+    }
+
+    // This reads active MedicationRequest medicationCodeableConcept or medicationReference.display; the student should see current medication names or the empty state.
+    function showMedications(resources) {
+      document.getElementById("loading").hidden = true;
+      if (!resources.length) {
+        document.getElementById("empty").hidden = false;
+        return;
+      }
+      var list = document.getElementById("medication-list");
+      resources.forEach(function (resource) {
+        var item = document.createElement("li");
+        item.textContent = medicationName(resource);
+        list.appendChild(item);
+      });
+      list.hidden = false;
+    }
+
+    // This formats the medication fields used on the patient record; the student should see the medication name or a clear fallback.
+    function medicationName(resource) {
+      return codeText(resource.medicationCodeableConcept)
+        || (resource.medicationReference && resource.medicationReference.display)
+        || "Medication not named";
+    }
+
+    // This reads CodeableConcept.text or the first coding display/code; the student should see readable medication text.
+    function codeText(codeable) {
+      if (!codeable) return "";
+      if (codeable.text) return codeable.text;
+      var coding = (codeable.coding || [])[0];
+      return (coding && (coding.display || coding.code)) || "";
+    }
+
+    // This displays a plain-language page error; the student should see an explanation instead of an empty page.
+    function showError(message) {
+      var node = document.getElementById("error");
+      node.hidden = false;
+      node.textContent = message;
+    }
+  </script>
+</body>
+</html>
