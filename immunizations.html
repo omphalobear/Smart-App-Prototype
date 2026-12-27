@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Immunizations | SMART Patient App</title>
+  <script src="https://cdn.jsdelivr.net/npm/fhirclient@3.0.1/bundle/fhir-client.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 1rem; color: #17212b; background: #f4f7f9; font: 1rem/1.55 system-ui, sans-serif; }
+    main { max-width: 48rem; margin: 0 auto; }
+    h1 { font-size: clamp(1.7rem, 5vw, 2.25rem); line-height: 1.2; }
+    section.card { margin: 1.25rem 0; padding: 1rem 1.25rem; background: #fff; border: 1px solid #cbd5dc; border-radius: .6rem; }
+    .data-list { margin: .25rem 0 0; padding-left: 1.25rem; }
+    .data-list li { margin: .35rem 0; }
+    .notice { padding: .75rem 1rem; border-left: 4px solid #526b7a; background: #edf2f5; }
+    .error { border-left-color: #9b2c2c; background: #fff1f0; }
+    a { color: #075a91; text-underline-offset: .15em; }
+    a:focus-visible { outline: 3px solid #165d91; outline-offset: 3px; }
+    [hidden] { display: none !important; }
+    @media (max-width: 30rem) { body { padding: .75rem; } section.card { padding: .9rem; } }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Immunizations</h1>
+    <section id="signed-out" class="card" aria-label="Sign in">
+      <p>Sign in as the patient to view immunizations from the SMART sandbox.</p>
+      <p><a href="./launch.html">Sign in</a></p>
+    </section>
+    <p id="error" class="notice error" role="alert" hidden></p>
+    <section id="immunization-record" class="card" aria-labelledby="immunizations-heading" hidden>
+      <h2 id="immunizations-heading">Immunizations</h2>
+      <p id="loading" class="notice" role="status">Loading immunizations…</p>
+      <p id="empty" class="notice" hidden>No immunizations were found for this patient.</p>
+      <p id="immunization-error" class="notice error" role="alert" hidden>We could not load immunizations. Please try again.</p>
+      <ul id="immunization-list" class="data-list" hidden></ul>
+    </section>
+    <p><a href="./index.html">Back to patient record</a></p>
+    <p><a href="./" id="sign-out">Sign out</a></p>
+  </main>
+  <script>
+    // This restores the authorized SMART client and requests immunizations for its patient; the student should see vaccine names or an empty state.
+    FHIR.oauth2.ready().then(loadImmunizations).catch(function () {
+      showError("We could not open immunizations. Please sign in again.");
+    });
+
+    document.getElementById("sign-out").addEventListener("click", function (event) {
+      event.preventDefault();
+      sessionStorage.clear();
+      location.href = "./";
+    });
+
+    // This searches Immunization with the authorized patient's ID and reads vaccineCode; the student should see the patient's immunization names.
+    function loadImmunizations(client) {
+      document.getElementById("signed-out").hidden = true;
+      document.getElementById("immunization-record").hidden = false;
+      var patientId = client.patient.id;
+      return client.request("Immunization?patient=" + encodeURIComponent(patientId) + "&_count=100")
+        .then(function (bundle) {
+          var resources = ((bundle && bundle.entry) || []).map(function (entry) { return entry && entry.resource; })
+            .filter(function (resource) { return resource && resource.resourceType === "Immunization"; });
+          showImmunizations(resources);
+        })
+        .catch(function () {
+          document.getElementById("loading").hidden = true;
+          document.getElementById("immunization-error").hidden = false;
+        });
+    }
+
+    // This displays each Immunization.vaccineCode text or coding display/code; the student should see vaccine names or a clear empty message.
+    function showImmunizations(resources) {
+      document.getElementById("loading").hidden = true;
+      if (!resources.length) {
+        document.getElementById("empty").hidden = false;
+        return;
+      }
+      var list = document.getElementById("immunization-list");
+      resources.forEach(function (resource) {
+        var item = document.createElement("li");
+        item.textContent = codeText(resource.vaccineCode) || "Immunization";
+        list.appendChild(item);
+      });
+      list.hidden = false;
+    }
+
+    // This reads CodeableConcept.text or the first coding display/code; the student should see readable vaccine text.
+    function codeText(codeable) {
+      if (!codeable) return "";
+      if (codeable.text) return codeable.text;
+      var coding = (codeable.coding || [])[0];
+      return (coding && (coding.display || coding.code)) || "";
+    }
+
+    // This displays a plain-language page error; the student should see an explanation instead of an empty page.
+    function showError(message) {
+      var node = document.getElementById("error");
+      node.hidden = false;
+      node.textContent = message;
+    }
+  </script>
+</body>
+</html>
