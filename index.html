@@ -171,10 +171,13 @@
       var otherResults = data.results.filter(function (item) {
         return !hasRequestedCode(item, ["8302-2"]);
       });
+      var latestProblems = latestResources(data.problems, ["recordedDate", "onsetDateTime", "onsetPeriod.start", "meta.lastUpdated"]);
+      var latestAllergies = latestResources(data.allergies, ["recordedDate", "lastOccurrence", "meta.lastUpdated"]);
+      var currentMedications = data.medications.filter(isCurrentMedication);
       var categories = [
-        ["problems-section", "problems-list", data.problems, function (item) { return codeText(item.code) || "Problem"; }],
-        ["allergies-section", "allergies-list", data.allergies, function (item) { return codeText(item.code) || "Allergy"; }],
-        ["medications-section", "medications-list", data.medications, medicationName],
+        ["problems-section", "problems-list", latestProblems, function (item) { return codeText(item.code) || "Problem"; }],
+        ["allergies-section", "allergies-list", latestAllergies, function (item) { return codeText(item.code) || "Allergy"; }],
+        ["medications-section", "medications-list", currentMedications, medicationName],
         ["immunizations-section", "immunizations-list", data.immunizations, function (item) { return codeText(item.vaccineCode) || "Immunization"; }],
         ["summary-results-section", "summary-results-list", otherResults, resultLine]
       ];
@@ -182,6 +185,30 @@
         document.getElementById(category[0]).hidden = false;
         fillList(category[1], category[2], category[3]);
       });
+    }
+
+    // This chooses the newest Condition or Allergy by its clinical date, with lastUpdated as a fallback; the student should see only the most recent item.
+    function latestResources(resources, dateFields) {
+      return resources.slice().sort(function (a, b) {
+        return resourceTimestamp(b, dateFields) - resourceTimestamp(a, dateFields);
+      }).slice(0, 1);
+    }
+
+    // This reads the first available date field from a Condition or Allergy; the student should see the item with the newest recorded date.
+    function resourceTimestamp(resource, dateFields) {
+      for (var i = 0; i < dateFields.length; i += 1) {
+        var value = dateFields[i].split(".").reduce(function (current, key) {
+          return current && current[key];
+        }, resource);
+        var timestamp = value ? Date.parse(value) : NaN;
+        if (Number.isFinite(timestamp)) return timestamp;
+      }
+      return 0;
+    }
+
+    // This reads MedicationRequest.status; the student should see active medications only.
+    function isCurrentMedication(resource) {
+      return resource.status === "active";
     }
 
     // This checks Observation.code against the requested LOINC codes; the student should see only matching results.
