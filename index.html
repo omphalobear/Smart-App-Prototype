@@ -65,18 +65,27 @@
           <tr><th scope="row">LDL</th><td id="ldl-result">Not recorded</td></tr>
         </tbody></table>
       </section>
-      <section class="card" aria-labelledby="problems-heading">
+      <p id="problems-loading" class="notice" role="status">Loading patient information…</p>
+      <p id="problems-error" class="notice error" role="alert" hidden>We could not load the patient information. Your identity is still available.</p>
+      <section id="problems-section" class="card" aria-labelledby="problems-heading" hidden>
         <h2 id="problems-heading">Problems</h2>
-        <p id="problems-loading" class="notice" role="status">Loading patient information…</p>
-        <p id="problems-empty" class="notice" hidden>No matching problems, allergies, medications, immunizations, or other results were found.</p>
-        <p id="problems-error" class="notice error" role="alert" hidden>We could not load the patient information. Your identity is still available.</p>
-        <div id="problems-content" hidden>
-          <h3>Problems</h3><ul id="problems-list" class="data-list"></ul>
-          <h3>Allergies</h3><ul id="allergies-list" class="data-list"></ul>
-          <h3>Medications</h3><ul id="medications-list" class="data-list"></ul>
-          <h3>Immunizations</h3><ul id="immunizations-list" class="data-list"></ul>
-          <h3>Results</h3><ul id="summary-results-list" class="data-list"></ul>
-        </div>
+        <ul id="problems-list" class="data-list"></ul>
+      </section>
+      <section id="allergies-section" class="card" aria-labelledby="allergies-heading" hidden>
+        <h2 id="allergies-heading">Allergies</h2>
+        <ul id="allergies-list" class="data-list"></ul>
+      </section>
+      <section id="medications-section" class="card" aria-labelledby="medications-heading" hidden>
+        <h2 id="medications-heading">Medications</h2>
+        <ul id="medications-list" class="data-list"></ul>
+      </section>
+      <section id="immunizations-section" class="card" aria-labelledby="immunizations-heading" hidden>
+        <h2 id="immunizations-heading">Immunizations</h2>
+        <ul id="immunizations-list" class="data-list"></ul>
+      </section>
+      <section id="summary-results-section" class="card" aria-labelledby="summary-results-heading" hidden>
+        <h2 id="summary-results-heading">Results</h2>
+        <ul id="summary-results-list" class="data-list"></ul>
       </section>
       <p><a href="./" id="sign-out">Sign out</a></p>
     </div>
@@ -159,19 +168,20 @@
       document.getElementById("results-loading").hidden = true;
       document.getElementById("problems-loading").hidden = true;
       showObservations(data.results);
-      var categories = [
-        ["problems-list", data.problems, function (item) { return codeText(item.code) || "Problem"; }],
-        ["allergies-list", data.allergies, function (item) { return codeText(item.code) || "Allergy"; }],
-        ["medications-list", data.medications, medicationName],
-        ["immunizations-list", data.immunizations, function (item) { return codeText(item.vaccineCode) || "Immunization"; }],
-        ["summary-results-list", data.results, resultLine]
-      ];
-      var total = 0;
-      categories.forEach(function (category) {
-        total += fillList(category[0], category[1], category[2]);
+      var otherResults = data.results.filter(function (item) {
+        return !hasRequestedCode(item, ["8302-2"]);
       });
-      document.getElementById("problems-empty").hidden = total !== 0;
-      document.getElementById("problems-content").hidden = total === 0;
+      var categories = [
+        ["problems-section", "problems-list", data.problems, function (item) { return codeText(item.code) || "Problem"; }],
+        ["allergies-section", "allergies-list", data.allergies, function (item) { return codeText(item.code) || "Allergy"; }],
+        ["medications-section", "medications-list", data.medications, medicationName],
+        ["immunizations-section", "immunizations-list", data.immunizations, function (item) { return codeText(item.vaccineCode) || "Immunization"; }],
+        ["summary-results-section", "summary-results-list", otherResults, resultLine]
+      ];
+      categories.forEach(function (category) {
+        document.getElementById(category[0]).hidden = false;
+        fillList(category[1], category[2], category[3]);
+      });
     }
 
     // This checks Observation.code against the requested LOINC codes; the student should see only matching results.
@@ -185,6 +195,12 @@
     function fillList(id, items, label) {
       var list = document.getElementById(id);
       list.textContent = "";
+      if (!items.length) {
+        var empty = document.createElement("li");
+        empty.textContent = "None recorded";
+        list.appendChild(empty);
+        return 0;
+      }
       items.forEach(function (item) {
         var li = document.createElement("li");
         li.textContent = label(item) || "Not recorded";
