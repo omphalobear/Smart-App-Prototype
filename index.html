@@ -64,6 +64,18 @@
           <tr><th scope="row">LDL</th><td id="ldl-result">Not recorded</td></tr>
         </tbody></table>
       </section>
+      <section class="card" aria-labelledby="problems-heading">
+        <h2 id="problems-heading">Problems</h2>
+        <p id="problems-loading" class="notice" role="status">Loading problem list…</p>
+        <p id="problems-empty" class="notice" hidden>The sandbox patient has no matching problems.</p>
+        <p id="problems-error" class="notice error" role="alert" hidden>We could not load problem list. Your patient details are still available.</p>
+        <table id="problems-table" hidden><tbody>
+          <tr><th scope="row">Allergies</th><td id="allergies">Not recorded</td></tr>
+          <tr><th scope="row">Medications</th><td id="medications">Not recorded</td></tr>
+          <tr><th scope="row">Immunizations</th><td id="immunizations">Not recorded</td></tr>
+          <tr><th scope="row">LDL</th><td id="ldl-result">Not recorded</td></tr>
+        </tbody></table>
+      </section>
       <p><a href="./" id="sign-out">Sign out</a></p>
     </div>
   </main>
