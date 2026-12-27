@@ -23,7 +23,7 @@
     a:focus-visible { outline: 3px solid #165d91; outline-offset: 3px; }
     .notice { padding: .75rem 1rem; border-left: 4px solid #526b7a; background: #edf2f5; }
     .error { border-left-color: #9b2c2c; background: #fff1f0; }
-    .data-list { margin: .25rem 0 0; padding-left: 1.25rem; }
+    .button-link { display: inline-block; margin-top: .75rem; padding: .55rem .9rem; border: 1px solid #075a91; border-radius: .35rem; background: #075a91; color: #fff; font-weight: 650; text-decoration: none; }\n    .button-link:hover { background: #064a77; }\n    .button-link:focus-visible { outline: 3px solid #165d91; outline-offset: 3px; }\n    .data-list { margin: .25rem 0 0; padding-left: 1.25rem; }
     .data-list li { margin: .25rem 0; }
     [hidden] { display: none !important; }
     @media (max-width: 30rem) {
@@ -78,6 +78,7 @@
       <section id="medications-section" class="card" aria-labelledby="medications-heading" hidden>
         <h2 id="medications-heading">Medications</h2>
         <ul id="medications-list" class="data-list"></ul>
+        <p><a class="button-link" href="./medications.html">View medications</a></p>
       </section>
       <section id="immunizations-section" class="card" aria-labelledby="immunizations-heading" hidden>
         <h2 id="immunizations-heading">Immunizations</h2>
