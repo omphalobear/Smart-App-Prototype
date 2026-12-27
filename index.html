@@ -46,6 +46,7 @@
     <p id="error" class="notice error" role="alert" hidden></p>
     <div id="record" hidden>
       <p><a class="button-link" href="./medications.html">View medications</a></p>
+      <p><a class="button-link" href="./immunizations.html">View immunizations</a></p>
       <section class="card" aria-labelledby="patient-heading">
         <h2 id="patient-heading">Patient</h2>
         <dl>
@@ -75,10 +76,6 @@
       <section id="allergies-section" class="card" aria-labelledby="allergies-heading" hidden>
         <h2 id="allergies-heading">Allergies</h2>
         <ul id="allergies-list" class="data-list"></ul>
-      </section>
-      <section id="immunizations-section" class="card" aria-labelledby="immunizations-heading" hidden>
-        <h2 id="immunizations-heading">Immunizations</h2>
-        <ul id="immunizations-list" class="data-list"></ul>
       </section>
       <section id="summary-results-section" class="card" aria-labelledby="summary-results-heading" hidden>
         <h2 id="summary-results-heading">Results</h2>
@@ -120,15 +117,13 @@
       return Promise.all([
         search(client, "Condition", patientId),
         search(client, "AllergyIntolerance", patientId),
-        search(client, "Immunization", patientId),
         searchObservations(client, patientId)
       ]).then(function (rows) {
         return {
           patient: patient,
           problems: rows[0],
           allergies: rows[1],
-          immunizations: rows[2],
-          results: rows[3]
+          results: rows[2]
         };
       });
     }
@@ -171,7 +166,6 @@
       var categories = [
         ["problems-section", "problems-list", latestProblems, function (item) { return codeText(item.code) || "Problem"; }],
         ["allergies-section", "allergies-list", latestAllergies, function (item) { return codeText(item.code) || "Allergy"; }],
-        ["immunizations-section", "immunizations-list", data.immunizations, function (item) { return codeText(item.vaccineCode) || "Immunization"; }],
         ["summary-results-section", "summary-results-list", otherResults, resultLine]
       ];
       categories.forEach(function (category) {
