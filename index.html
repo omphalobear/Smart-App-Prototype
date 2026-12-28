@@ -94,7 +94,7 @@
     var cameBackFromAuth = params.has("code") || params.has("error") || params.has("state");
 
     // This restores the authorized SMART client, loads the Patient first, and then passes that same client into the patient-scoped summary reads.
-    FHIR.oauth2.ready().then(loadPatientRecord).catch(function () {
+    FHIR.oauth2.ready().then(loadPatientRecord).then(showSummary).catch(function () {
       showError(cameBackFromAuth
         ? "We could not load the patient record. Please sign in again."
         : "We could not load the patient record. Please try signing in again.");
