@@ -190,6 +190,25 @@
       }
     }
 
+    // This chooses the newest Allergy by recordedDate, lastOccurrence, or lastUpdated; the student should see only the most recent allergy.
+    function latestResources(resources, dateFields) {
+      return resources.slice().sort(function (a, b) {
+        return resourceTimestamp(b, dateFields) - resourceTimestamp(a, dateFields);
+      }).slice(0, 1);
+    }
+
+    // This reads the first available allergy date field; the student should see the item with the newest recorded date.
+    function resourceTimestamp(resource, dateFields) {
+      for (var i = 0; i < dateFields.length; i += 1) {
+        var value = dateFields[i].split(".").reduce(function (current, key) {
+          return current && current[key];
+        }, resource);
+        var timestamp = value ? Date.parse(value) : NaN;
+        if (Number.isFinite(timestamp)) return timestamp;
+      }
+      return 0;
+    }
+
     // This checks Observation.code against the requested LOINC codes; the student should see only matching results.
     function hasRequestedCode(observation, codes) {
       return (observation.code && observation.code.coding || []).some(function (coding) {
