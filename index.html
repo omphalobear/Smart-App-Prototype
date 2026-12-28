@@ -352,10 +352,14 @@
       cell.textContent = "";
       if (!systolic || !diastolic) { cell.textContent = "Not recorded"; return; }
       var sUnit = quantityUnit(systolic), dUnit = quantityUnit(diastolic);
-      var text = String(systolic.value) + "/" + String(diastolic.value);
-      if (sUnit && sUnit === dUnit) text += " " + sUnit;
-      else if (sUnit || dUnit) text += " " + [sUnit, dUnit].filter(Boolean).join(" / ");
-      cell.appendChild(document.createTextNode(text));
+      var value = String(systolic.value) + "/" + String(diastolic.value);
+      if (sUnit && sUnit === dUnit) value += " " + sUnit;
+      else if (sUnit || dUnit) value += " " + [sUnit, dUnit].filter(Boolean).join(" / ");
+      cell.appendChild(document.createTextNode(value));
+//      var text = String(systolic.value) + "/" + String(diastolic.value);
+//      if (sUnit && sUnit === dUnit) text += " " + sUnit;
+//      else if (sUnit || dUnit) text += " " + [sUnit, dUnit].filter(Boolean).join(" / ");
+//      cell.appendChild(document.createTextNode(text));
       var date = panel && observationDate(panel);
       if (!date) date = [systolicObservation, diastolicObservation].filter(Boolean).map(observationDate).filter(Boolean).sort().pop();
       appendDate(cell, date);
@@ -371,20 +375,37 @@
       return observation && (observation.effectiveDateTime || observation.issued) || "";
     }
 
-    // This adds a readable result date; the student should see it below a value when available.
-    function appendDate(cell, value) {
-      if (!value) return;
+    // This reads an Observation code and valueQuantity for the Problems list; the student should see the result name and value.
+    function resultLine(resource) {
+      var name = codeText(resource.code) || "Result";
+      var quantity = quantityFor(resource);
+      return name + ": " + (quantity ? quantityText(quantity) : "Not recorded");
+    }
+
+//    // This adds a readable result date; the student should see it below a value when available.
+//    function appendDate(cell, value) {
+//      if (!value) return;
+//      var time = document.createElement("time");
+//      time.dateTime = value;
+//      time.textContent = new Date(value).toLocaleDateString();
+//      cell.appendChild(time);
+//    }
+
+    // This adds a readable Observation date to a result cell; the student should see it below the value when available.
+    function appendDate(cell, date) {
+      if (!date) return;
       var time = document.createElement("time");
-      time.dateTime = value;
-      time.textContent = new Date(value).toLocaleDateString();
+      time.dateTime = date;
+      time.textContent = new Date(date).toLocaleDateString();
       cell.appendChild(time);
     }
 
-    // This displays Quantity.value and its unit or code; the student should see the number and unit together.
-    function quantityText(quantity) {
-      var unit = quantityUnit(quantity);
-      return String(quantity.value) + (unit ? " " + unit : "");
-    }
+
+//    // This displays Quantity.value and its unit or code; the student should see the number and unit together.
+//    function quantityText(quantity) {
+//      var unit = quantityUnit(quantity);
+//      return String(quantity.value) + (unit ? " " + unit : "");
+//    }
 
     // This reads Patient.name, gender, and birthDate; the student should see the signed-in patient's identity above the result sections.
     function showPatient(patient) {    // This reads Patient.name, gender, and birthDate; the student should see the signed-in patient's identity above the result sections.
@@ -421,6 +442,10 @@
       var node = document.getElementById("error");
       node.hidden = false;
       node.textContent = message;
+      if (!document.getElementById("record").hidden) {
+        document.getElementById("results-loading").hidden = true;
+        document.getElementById("problems-loading").hidden = true;
+      }
     }
 
     // This reads Quantity.value and unit or code; the student should see the number and unit together.
