@@ -23,7 +23,10 @@
     a:focus-visible { outline: 3px solid #165d91; outline-offset: 3px; }
     .notice { padding: .75rem 1rem; border-left: 4px solid #526b7a; background: #edf2f5; }
     .error { border-left-color: #9b2c2c; background: #fff1f0; }
-    .button-link { display: inline-block; margin-top: .75rem; padding: .55rem .9rem; border: 1px solid #075a91; border-radius: .35rem; background: #075a91; color: #fff; font-weight: 650; text-decoration: none; }\n    .button-link:hover { background: #064a77; }\n    .button-link:focus-visible { outline: 3px solid #165d91; outline-offset: 3px; }\n    .data-list { margin: .25rem 0 0; padding-left: 1.25rem; }
+    .page-nav { display: flex; flex-wrap: wrap; gap: .6rem; margin: 1rem 0 1.25rem; }
+    .button-link { display: inline-block; padding: .55rem .9rem; border: 1px solid #075a91; border-radius: .35rem; background: #075a91; color: #fff; font-weight: 650; text-decoration: none; }
+    .button-link:hover { background: #064a77; }
+    .button-link:focus-visible { outline: 3px solid #165d91; outline-offset: 3px; }\n    .data-list { margin: .25rem 0 0; padding-left: 1.25rem; }
     .data-list li { margin: .25rem 0; }
     [hidden] { display: none !important; }
     @media (max-width: 30rem) {
@@ -45,11 +48,13 @@
     </section>
     <p id="error" class="notice error" role="alert" hidden></p>
     <div id="record" hidden>
-      <p><a class="button-link" href="./medications.html">View medications</a></p>
-      <p><a class="button-link" href="./immunizations.html">View immunizations</a></p>
-      <p><a class="button-link" href="./problems.html">View problems</a></p>
-      <p><a class="button-link" href="./allergies.html">View allergies</a></p>
-      <p><a class="button-link" href="./results.html">View results</a></p>
+      <nav class="page-nav" aria-label="Patient record sections">
+        <a class="button-link" href="./problems.html">Problems</a>
+        <a class="button-link" href="./medications.html">Medications</a>
+        <a class="button-link" href="./immunizations.html">Immunizations</a>
+        <a class="button-link" href="./allergies.html">Allergies</a>
+        <a class="button-link" href="./results.html">Results</a>
+      </nav>
       <section class="card" aria-labelledby="patient-heading">
         <h2 id="patient-heading">Patient</h2>
         <dl>
