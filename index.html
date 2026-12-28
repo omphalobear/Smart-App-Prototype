@@ -59,7 +59,6 @@
           <dt>Age</dt><dd id="patient-age">Loading…</dd>
         </dl>
       </section>
-      <p id="problems-loading" class="notice" role="status">Loading patient information…</p>
       <p><a href="./" id="sign-out">Sign out</a></p>
     </div>
   </main>
@@ -126,7 +125,6 @@
       node.textContent = message;
       if (!document.getElementById("record").hidden) {
         document.getElementById("results-loading").hidden = true;
-        document.getElementById("problems-loading").hidden = true;
       }
     }
 
