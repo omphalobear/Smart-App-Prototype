@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Results | SMART Patient App</title>
+  <script src="https://cdn.jsdelivr.net/npm/fhirclient@3.0.1/bundle/fhir-client.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 1rem; color: #17212b; background: #f4f7f9; font: 1rem/1.55 system-ui, sans-serif; }
+    main { max-width: 48rem; margin: 0 auto; }
+    h1 { font-size: clamp(1.7rem, 5vw, 2.25rem); line-height: 1.2; }
+    h2 { margin-top: 0; font-size: 1.25rem; }
+    section.card { margin: 1.25rem 0; padding: 1rem 1.25rem; background: #fff; border: 1px solid #cbd5dc; border-radius: .6rem; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { padding: .75rem .5rem; border-top: 1px solid #d6dfe5; text-align: left; vertical-align: top; }
+    th { width: 38%; }
+    time { display: block; margin-top: .2rem; color: #354653; font-size: .9rem; }
+    .data-list { margin: .25rem 0 0; padding-left: 1.25rem; }
+    .data-list li { margin: .35rem 0; }
+    .notice { padding: .75rem 1rem; border-left: 4px solid #526b7a; background: #edf2f5; }
+    .error { border-left-color: #9b2c2c; background: #fff1f0; }
+    a { color: #075a91; text-underline-offset: .15em; }
+    a:focus-visible { outline: 3px solid #165d91; outline-offset: 3px; }
+    [hidden] { display: none !important; }
+    @media (max-width: 30rem) { body { padding: .75rem; } section.card { padding: .9rem; } th, td { padding: .65rem .3rem; } th { width: 40%; } }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Results</h1>
+    <section id="signed-out" class="card" aria-label="Sign in">
+      <p>Sign in as the patient to view results from the SMART sandbox.</p>
+      <p><a href="./launch.html">Sign in</a></p>
+    </section>
+    <p id="error" class="notice error" role="alert" hidden></p>
+    <section id="results-record" class="card" aria-labelledby="recent-results-heading" hidden>
+      <h2 id="recent-results-heading">Recent results</h2>
+      <p id="loading" class="notice" role="status">Loading your recent results…</p>
+      <p id="empty" class="notice" hidden>The sandbox patient has no matching observations.</p>
+      <p id="results-error" class="notice error" role="alert" hidden>We could not load recent results. Please try again.</p>
+      <table id="results-table" hidden><tbody>
+        <tr><th scope="row">Height</th><td id="height-result">Not recorded</td></tr>
+        <tr><th scope="row">Blood pressure</th><td id="blood-pressure-result">Not recorded</td></tr>
+        <tr><th scope="row">HDL</th><td id="hdl-result">Not recorded</td></tr>
+        <tr><th scope="row">LDL</th><td id="ldl-result">Not recorded</td></tr>
+      </tbody></table>
+    </section>
+    <section id="all-results-section" class="card" aria-labelledby="all-results-heading" hidden>
+      <h2 id="all-results-heading">Results</h2>
+      <ul id="all-results-list" class="data-list"></ul>
+    </section>
+    <p><a href="./index.html">Back to patient record</a></p>
+    <p><a href="./" id="sign-out">Sign out</a></p>
+  </main>
+  <script>
+    var observationCodes = ["8302-2", "85354-9", "8480-6", "8462-4", "2085-9", "13457-7"];
+
+    // This restores the authorized SMART client and loads only requested observations for the signed-in patient; the student should see results or an empty state.
+    FHIR.oauth2.ready().then(loadObservations).catch(function () {
+      showError("We could not open results. Please sign in again.");
+    });
+
+    document.getElementById("sign-out").addEventListener("click", function (event) {
+      event.preventDefault();
+      sessionStorage.clear();
+      location.href = "./";
+    });
+
+    // This searches Observation using the authorized patient's ID; the student should see only the requested LOINC results.
+    function loadObservations(client) {
+      document.getElementById("signed-out").hidden = true;
+      document.getElementById("results-record").hidden = false;
+      var patientId = client.patient.id;
+      var query = "Observation?patient=" + encodeURIComponent(patientId)
+        + "&code=" + encodeURIComponent(observationCodes.join(","))
+        + "&_count=100";
+      return client.request(query).then(function (bundle) {
+        var observations = ((bundle && bundle.entry) || [])
+          .map(function (entry) { return entry && entry.resource; })
+          .filter(function (item) { return item && item.resourceType === "Observation" && hasRequestedCode(item); });
+        showResults(observations);
+      }).catch(function () {
+        document.getElementById("loading").hidden = true;
+        document.getElementById("results-error").hidden = false;
+        document.getElementById("all-results-section").hidden = false;
+        document.getElementById("all-results-list").hidden = false;
+        document.getElementById("all-results-list").textContent = "";
+        addListItem("all-results-list", "Results could not be loaded.");
+      });
+    }
+
+    // This renders the four latest measurements and other requested observations; the student should see values, dates, or a no-data message.
+    function showResults(observations) {
+      document.getElementById("loading").hidden = true;
+      document.getElementById("all-results-section").hidden = false;
+      if (!observations.length) {
+        document.getElementById("empty").hidden = false;
+        addListItem("all-results-list", "None recorded");
+        return;
+      }
+      document.getElementById("results-table").hidden = false;
+      var height = latestForCode(observations, "8302-2");
+      var hdl = latestForCode(observations, "2085-9");
+      var ldl = latestForCode(observations, "13457-7");
+      var panel = latestForCode(observations, "85354-9");
+      var systolicObs = latestForCode(observations, "8480-6");
+      var diastolicObs = latestForCode(observations, "8462-4");
+      var systolic = componentQuantity(panel, "8480-6") || quantityFor(systolicObs);
+      var diastolic = componentQuantity(panel, "8462-4") || quantityFor(diastolicObs);
+      setResult("height-result", quantityFor(height), height && observationDate(height));
+      setResult("hdl-result", quantityFor(hdl), hdl && observationDate(hdl));
+      setResult("ldl-result", quantityFor(ldl), ldl && observationDate(ldl));
+      setBloodPressure(systolic, diastolic, panel, systolicObs, diastolicObs);
+      observations.filter(function (item) { return !hasCode(item, "8302-2"); }).forEach(function (item) {
+        addListItem("all-results-list", resultLine(item));
+      });
+      if (!observations.some(function (item) { return !hasCode(item, "8302-2"); })) {
+        addListItem("all-results-list", "No other matching results recorded");
+      }
+    }
+
+    // This checks Observation.code against the requested LOINC codes; the student should see only requested observations.
+    function hasRequestedCode(observation) {
+      return (observation.code && observation.code.coding || []).some(function (coding) {
+        return observationCodes.indexOf(coding.code) !== -1 && (!coding.system || coding.system === "http://loinc.org");
+      });
+    }
+
+    // This checks whether an Observation has one LOINC code; the student should see Body Height excluded from the other Results list.
+    function hasCode(observation, code) {
+      return (observation.code && observation.code.coding || []).some(function (coding) {
+        return coding.code === code && (!coding.system || coding.system === "http://loinc.org");
+      });
+    }
+
+    // This chooses the newest matching Observation by effectiveDateTime or issued; the student should see the most recent value for each row.
+    function latestForCode(observations, code) {
+      return observations.filter(function (item) { return hasCode(item, code); })
+        .sort(function (a, b) { return observationTimestamp(b) - observationTimestamp(a); })[0] || null;
+    }
+
+    // This reads effectiveDateTime or issued for sorting and display; the student should see a result date when present.
+    function observationTimestamp(observation) {
+      var value = observation && (observation.effectiveDateTime || observation.issued);
+      var time = value ? Date.parse(value) : 0;
+      return Number.isFinite(time) ? time : 0;
+    }
+
+    // This reads Observation.valueQuantity.value and its unit; the student should see a number with a unit or Not recorded.
+    function quantityFor(observation) {
+      var value = observation && observation.valueQuantity;
+      return value && value.value != null ? value : null;
+    }
+
+    // This reads component.valueQuantity for a blood pressure LOINC code; the student should see systolic or diastolic value.
+    function componentQuantity(panel, code) {
+      if (!panel || !Array.isArray(panel.component)) return null;
+      var component = panel.component.find(function (item) {
+        return item && item.code && (item.code.coding || []).some(function (coding) {
+          return coding.code === code && (!coding.system || coding.system === "http://loinc.org");
+        });
+      });
+      return component && component.valueQuantity && component.valueQuantity.value != null ? component.valueQuantity : null;
+    }
+
+    // This formats blood pressure as systolic/diastolic and uses the supplied unit; the student should see both numbers together.
+    function setBloodPressure(systolic, diastolic, panel, systolicObservation, diastolicObservation) {
+      var cell = document.getElementById("blood-pressure-result");
+      cell.textContent = "";
+      if (!systolic || !diastolic) { cell.textContent = "Not recorded"; return; }
+      var sUnit = quantityUnit(systolic), dUnit = quantityUnit(diastolic);
+      var value = String(systolic.value) + "/" + String(diastolic.value);
+      if (sUnit && sUnit === dUnit) value += " " + sUnit;
+      else if (sUnit || dUnit) value += " " + [sUnit, dUnit].filter(Boolean).join(" / ");
+      cell.appendChild(document.createTextNode(value));
+      var date = panel && observationDate(panel);
+      if (!date) date = [systolicObservation, diastolicObservation].filter(Boolean).map(observationDate).filter(Boolean).sort().pop();
+      appendDate(cell, date);
+    }
+
+    // This displays one Quantity.value with its unit and date; the student should see Not recorded when valueQuantity is absent.
+    function setResult(id, quantity, date) {
+      var cell = document.getElementById(id);
+      cell.textContent = "";
+      if (!quantity) { cell.textContent = "Not recorded"; return; }
+      cell.appendChild(document.createTextNode(quantityText(quantity)));
+      appendDate(cell, date);
+    }
+
+    // This reads Quantity.unit or Quantity.code; the student should see units beside numbers.
+    function quantityUnit(quantity) {
+      return quantity && (quantity.unit || quantity.code) || "";
+    }
+
+    // This reads effectiveDateTime first and issued second; the student should see the chosen result's date.
+    function observationDate(observation) {
+      return observation && (observation.effectiveDateTime || observation.issued) || "";
+    }
+
+    // This adds a readable result date; the student should see it beneath the value when present.
+    function appendDate(cell, value) {
+      if (!value) return;
+      var time = document.createElement("time");
+      time.dateTime = value;
+      time.textContent = new Date(value).toLocaleDateString();
+      cell.appendChild(time);
+    }
+
+    // This formats Observation.code and valueQuantity; the student should see a readable label and number with unit.
+    function resultLine(observation) {
+      var codeable = observation.code;
+      var coding = codeable && (codeable.coding || [])[0];
+      var name = (codeable && codeable.text) || (coding && (coding.display || coding.code)) || "Result";
+      var quantity = quantityFor(observation);
+      return name + ": " + (quantity ? quantityText(quantity) : "Not recorded");
+    }
+
+    // This appends readable text to a result list; the student should see each result as a separate item.
+    function addListItem(id, text) {
+      var item = document.createElement("li");
+      item.textContent = text;
+      document.getElementById(id).appendChild(item);
+    }
+
+    // This combines Quantity.value with its unit or code; the student should see the number and unit together.
+    function quantityText(quantity) {
+      var unit = quantityUnit(quantity);
+      return String(quantity.value) + (unit ? " " + unit : "");
+    }
+
+    // This displays a plain-language error; the student should see an explanation instead of an empty page.
+    function showError(message) {
+      var node = document.getElementById("error");
+      node.hidden = false;
+      node.textContent = message;
+    }
+  </script>
+</body>
+</html>
