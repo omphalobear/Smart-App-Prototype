@@ -45,20 +45,11 @@
       <p><a href="./launch.html">Sign in</a></p>
     </section>
     <p id="error" class="notice error" role="alert" hidden></p>
-    <section id="results-record" class="card" aria-labelledby="recent-results-heading" hidden>
-      <h2 id="recent-results-heading">Recent results</h2>
-      <p id="loading" class="notice" role="status">Loading your recent results…</p>
-      <p id="empty" class="notice" hidden>The sandbox patient has no matching observations.</p>
-      <p id="results-error" class="notice error" role="alert" hidden>We could not load recent results. Please try again.</p>
-      <table id="results-table" hidden><tbody>
-        <tr><th scope="row">Height</th><td id="height-result">Not recorded</td></tr>
-        <tr><th scope="row">Blood pressure</th><td id="blood-pressure-result">Not recorded</td></tr>
-        <tr><th scope="row">HDL</th><td id="hdl-result">Not recorded</td></tr>
-        <tr><th scope="row">LDL</th><td id="ldl-result">Not recorded</td></tr>
-      </tbody></table>
-    </section>
     <section id="all-results-section" class="card" aria-labelledby="all-results-heading" hidden>
       <h2 id="all-results-heading">Results</h2>
+      <p id="loading" class="notice" role="status">Loading results…</p>
+      <p id="empty" class="notice" hidden>The sandbox patient has no matching observations.</p>
+      <p id="results-error" class="notice error" role="alert" hidden>We could not load results. Please try again.</p>
       <ul id="all-results-list" class="data-list"></ul>
     </section>
     <p><a href="./index.html">Back to patient record</a></p>
@@ -81,7 +72,7 @@
     // This searches Observation using the authorized patient's ID; the student should see only the requested LOINC results.
     function loadObservations(client) {
       document.getElementById("signed-out").hidden = true;
-      document.getElementById("results-record").hidden = false;
+      document.getElementById("all-results-section").hidden = false;
       var patientId = client.patient.id;
       var query = "Observation?patient=" + encodeURIComponent(patientId)
         + "&code=" + encodeURIComponent(observationCodes.join(","))
@@ -94,35 +85,16 @@
       }).catch(function () {
         document.getElementById("loading").hidden = true;
         document.getElementById("results-error").hidden = false;
-        document.getElementById("all-results-section").hidden = false;
-        document.getElementById("all-results-list").hidden = false;
-        document.getElementById("all-results-list").textContent = "";
-        addListItem("all-results-list", "Results could not be loaded.");
       });
     }
 
-    // This renders the four latest measurements and other requested observations; the student should see values, dates, or a no-data message.
+    // This displays requested observations other than Body Height in the Results list; the student should see readable result names and values or an empty state.
     function showResults(observations) {
       document.getElementById("loading").hidden = true;
-      document.getElementById("all-results-section").hidden = false;
       if (!observations.length) {
         document.getElementById("empty").hidden = false;
-        addListItem("all-results-list", "None recorded");
         return;
       }
-      document.getElementById("results-table").hidden = false;
-      var height = latestForCode(observations, "8302-2");
-      var hdl = latestForCode(observations, "2085-9");
-      var ldl = latestForCode(observations, "13457-7");
-      var panel = latestForCode(observations, "85354-9");
-      var systolicObs = latestForCode(observations, "8480-6");
-      var diastolicObs = latestForCode(observations, "8462-4");
-      var systolic = componentQuantity(panel, "8480-6") || quantityFor(systolicObs);
-      var diastolic = componentQuantity(panel, "8462-4") || quantityFor(diastolicObs);
-      setResult("height-result", quantityFor(height), height && observationDate(height));
-      setResult("hdl-result", quantityFor(hdl), hdl && observationDate(hdl));
-      setResult("ldl-result", quantityFor(ldl), ldl && observationDate(ldl));
-      setBloodPressure(systolic, diastolic, panel, systolicObs, diastolicObs);
       observations.filter(function (item) { return !hasCode(item, "8302-2"); }).forEach(function (item) {
         addListItem("all-results-list", resultLine(item));
       });
