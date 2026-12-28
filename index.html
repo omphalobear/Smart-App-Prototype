@@ -47,6 +47,7 @@
     <div id="record" hidden>
       <p><a class="button-link" href="./medications.html">View medications</a></p>
       <p><a class="button-link" href="./immunizations.html">View immunizations</a></p>
+      <p><a class="button-link" href="./problems.html">View problems</a></p>
       <section class="card" aria-labelledby="patient-heading">
         <h2 id="patient-heading">Patient</h2>
         <dl>
@@ -69,10 +70,6 @@
       </section>
       <p id="problems-loading" class="notice" role="status">Loading patient information…</p>
       <p id="problems-error" class="notice error" role="alert" hidden>We could not load the patient information. Your identity is still available.</p>
-      <section id="problems-section" class="card" aria-labelledby="problems-heading" hidden>
-        <h2 id="problems-heading">Problems</h2>
-        <ul id="problems-list" class="data-list"></ul>
-      </section>
       <section id="allergies-section" class="card" aria-labelledby="allergies-heading" hidden>
         <h2 id="allergies-heading">Allergies</h2>
         <ul id="allergies-list" class="data-list"></ul>
@@ -115,15 +112,13 @@
     function loadSummary(client, patient) {
       var patientId = client.patient.id;
       return Promise.all([
-        search(client, "Condition", patientId),
         search(client, "AllergyIntolerance", patientId),
         searchObservations(client, patientId)
       ]).then(function (rows) {
         return {
           patient: patient,
-          problems: rows[0],
-          allergies: rows[1],
-          results: rows[2]
+          allergies: rows[0],
+          results: rows[1]
         };
       });
     }
@@ -161,10 +156,8 @@
       var otherResults = data.results.filter(function (item) {
         return !hasRequestedCode(item, ["8302-2"]);
       });
-      var latestProblems = latestResources(data.problems, ["recordedDate", "onsetDateTime", "onsetPeriod.start", "meta.lastUpdated"]);
       var latestAllergies = latestResources(data.allergies, ["recordedDate", "lastOccurrence", "meta.lastUpdated"]);
       var categories = [
-        ["problems-section", "problems-list", latestProblems, function (item) { return codeText(item.code) || "Problem"; }],
         ["allergies-section", "allergies-list", latestAllergies, function (item) { return codeText(item.code) || "Allergy"; }],
         ["summary-results-section", "summary-results-list", otherResults, resultLine]
       ];
@@ -172,25 +165,6 @@
         document.getElementById(category[0]).hidden = false;
         fillList(category[1], category[2], category[3]);
       });
-    }
-
-    // This chooses the newest Condition or Allergy by its clinical date, with lastUpdated as a fallback; the student should see only the most recent item.
-    function latestResources(resources, dateFields) {
-      return resources.slice().sort(function (a, b) {
-        return resourceTimestamp(b, dateFields) - resourceTimestamp(a, dateFields);
-      }).slice(0, 1);
-    }
-
-    // This reads the first available date field from a Condition or Allergy; the student should see the item with the newest recorded date.
-    function resourceTimestamp(resource, dateFields) {
-      for (var i = 0; i < dateFields.length; i += 1) {
-        var value = dateFields[i].split(".").reduce(function (current, key) {
-          return current && current[key];
-        }, resource);
-        var timestamp = value ? Date.parse(value) : NaN;
-        if (Number.isFinite(timestamp)) return timestamp;
-      }
-      return 0;
     }
 
     // This checks Observation.code against the requested LOINC codes; the student should see only matching results.
