@@ -61,6 +61,7 @@
         <h2 id="results-heading">Recent results</h2>
         <p id="results-loading" class="notice" role="status">Loading your recent results…</p>
         <p id="results-empty" class="notice" hidden>The sandbox patient has no matching observations.</p>
+        <p id="results-error" class="notice error" role="alert" hidden>We could not load recent results. Your other patient information is still available.</p>
         <table id="results-table" hidden><tbody>
           <tr><th scope="row">Height</th><td id="height-result">Not recorded</td></tr>
           <tr><th scope="row">Blood pressure</th><td id="blood-pressure-result">Not recorded</td></tr>
@@ -72,10 +73,12 @@
       <p id="problems-error" class="notice error" role="alert" hidden>We could not load the patient information. Your identity is still available.</p>
       <section id="allergies-section" class="card" aria-labelledby="allergies-heading" hidden>
         <h2 id="allergies-heading">Allergies</h2>
+        <p id="allergies-error" class="notice error" role="alert" hidden>We could not load allergies. Your other patient information is still available.</p>
         <ul id="allergies-list" class="data-list"></ul>
       </section>
       <section id="summary-results-section" class="card" aria-labelledby="summary-results-heading" hidden>
         <h2 id="summary-results-heading">Results</h2>
+        <p id="summary-results-error" class="notice error" role="alert" hidden>We could not load results for this list.</p>
         <ul id="summary-results-list" class="data-list"></ul>
       </section>
       <p><a href="./" id="sign-out">Sign out</a></p>
@@ -112,13 +115,15 @@
     function loadSummary(client, patient) {
       var patientId = client.patient.id;
       return Promise.all([
-        search(client, "AllergyIntolerance", patientId),
-        searchObservations(client, patientId)
+        readSection(search(client, "AllergyIntolerance", patientId)),
+        readSection(searchObservations(client, patientId))
       ]).then(function (rows) {
         return {
           patient: patient,
-          allergies: rows[0],
-          results: rows[1]
+          allergies: rows[0].items,
+          allergiesFailed: rows[0].failed,
+          results: rows[1].items,
+          resultsFailed: rows[1].failed
         };
       });
     }
@@ -127,6 +132,15 @@
     function search(client, type, patientId) {
       return client.request(type + "?patient=" + encodeURIComponent(patientId) + "&_count=100").then(function (bundle) {
         return ((bundle && bundle.entry) || []).map(function (entry) { return entry && entry.resource; }).filter(Boolean);
+      });
+    }
+
+    // This keeps one request's outcome separate from other requests; the student should still see sections whose reads succeeded.
+    function readSection(request) {
+      return request.then(function (items) {
+        return { items: items, failed: false };
+      }, function () {
+        return { items: [], failed: true };
       });
     }
 
@@ -152,19 +166,29 @@
     function showSummary(data) {
       document.getElementById("results-loading").hidden = true;
       document.getElementById("problems-loading").hidden = true;
-      showObservations(data.results);
+      if (data.resultsFailed) {
+        document.getElementById("results-error").hidden = false;
+      } else {
+        showObservations(data.results);
+      }
+      var latestAllergies = latestResources(data.allergies, ["recordedDate", "lastOccurrence", "meta.lastUpdated"]);
       var otherResults = data.results.filter(function (item) {
         return !hasRequestedCode(item, ["8302-2"]);
       });
-      var latestAllergies = latestResources(data.allergies, ["recordedDate", "lastOccurrence", "meta.lastUpdated"]);
-      var categories = [
-        ["allergies-section", "allergies-list", latestAllergies, function (item) { return codeText(item.code) || "Allergy"; }],
-        ["summary-results-section", "summary-results-list", otherResults, resultLine]
-      ];
-      categories.forEach(function (category) {
-        document.getElementById(category[0]).hidden = false;
-        fillList(category[1], category[2], category[3]);
-      });
+      document.getElementById("allergies-section").hidden = false;
+      if (data.allergiesFailed) {
+        document.getElementById("allergies-error").hidden = false;
+        document.getElementById("allergies-list").hidden = true;
+      } else {
+        fillList("allergies-list", latestAllergies, function (item) { return codeText(item.code) || "Allergy"; });
+      }
+      document.getElementById("summary-results-section").hidden = false;
+      if (data.resultsFailed) {
+        document.getElementById("summary-results-error").hidden = false;
+        document.getElementById("summary-results-list").hidden = true;
+      } else {
+        fillList("summary-results-list", otherResults, resultLine);
+      }
     }
 
     // This checks Observation.code against the requested LOINC codes; the student should see only matching results.
@@ -333,8 +357,6 @@
       if (!document.getElementById("record").hidden) {
         document.getElementById("results-loading").hidden = true;
         document.getElementById("problems-loading").hidden = true;
-        document.getElementById("results-error").hidden = false;
-        document.getElementById("problems-error").hidden = false;
       }
     }
 
