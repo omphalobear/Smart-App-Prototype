@@ -48,6 +48,7 @@
       <p><a class="button-link" href="./medications.html">View medications</a></p>
       <p><a class="button-link" href="./immunizations.html">View immunizations</a></p>
       <p><a class="button-link" href="./problems.html">View problems</a></p>
+      <p><a class="button-link" href="./allergies.html">View allergies</a></p>
       <section class="card" aria-labelledby="patient-heading">
         <h2 id="patient-heading">Patient</h2>
         <dl>
@@ -70,11 +71,6 @@
         </tbody></table>
       </section>
       <p id="problems-loading" class="notice" role="status">Loading patient information…</p>
-      <section id="allergies-section" class="card" aria-labelledby="allergies-heading" hidden>
-        <h2 id="allergies-heading">Allergies</h2>
-        <p id="allergies-error" class="notice error" role="alert" hidden>We could not load allergies. Your other patient information is still available.</p>
-        <ul id="allergies-list" class="data-list"></ul>
-      </section>
       <section id="summary-results-section" class="card" aria-labelledby="summary-results-heading" hidden>
         <h2 id="summary-results-heading">Results</h2>
         <p id="summary-results-error" class="notice error" role="alert" hidden>We could not load results for this list.</p>
@@ -113,16 +109,11 @@
     // This requests Condition, AllergyIntolerance, MedicationRequest, Immunization, and Observation for the signed-in patient ID; the student should see the data in Problems and Recent results.
     function loadSummary(client, patient) {
       var patientId = client.patient.id;
-      return Promise.all([
-        readSection(search(client, "AllergyIntolerance", patientId)),
-        readSection(searchObservations(client, patientId))
-      ]).then(function (rows) {
+      return readSection(searchObservations(client, patientId)).then(function (row) {
         return {
           patient: patient,
-          allergies: rows[0].items,
-          allergiesFailed: rows[0].failed,
-          results: rows[1].items,
-          resultsFailed: rows[1].failed
+          results: row.items,
+          resultsFailed: row.failed
         };
       });
     }
@@ -170,17 +161,9 @@
       } else {
         showObservations(data.results);
       }
-      var latestAllergies = latestResources(data.allergies, ["recordedDate", "lastOccurrence", "meta.lastUpdated"]);
       var otherResults = data.results.filter(function (item) {
         return !hasRequestedCode(item, ["8302-2"]);
       });
-      document.getElementById("allergies-section").hidden = false;
-      if (data.allergiesFailed) {
-        document.getElementById("allergies-error").hidden = false;
-        document.getElementById("allergies-list").hidden = true;
-      } else {
-        fillList("allergies-list", latestAllergies, function (item) { return codeText(item.code) || "Allergy"; });
-      }
       document.getElementById("summary-results-section").hidden = false;
       if (data.resultsFailed) {
         document.getElementById("summary-results-error").hidden = false;
@@ -188,25 +171,6 @@
       } else {
         fillList("summary-results-list", otherResults, resultLine);
       }
-    }
-
-    // This chooses the newest Allergy by recordedDate, lastOccurrence, or lastUpdated; the student should see only the most recent allergy.
-    function latestResources(resources, dateFields) {
-      return resources.slice().sort(function (a, b) {
-        return resourceTimestamp(b, dateFields) - resourceTimestamp(a, dateFields);
-      }).slice(0, 1);
-    }
-
-    // This reads the first available allergy date field; the student should see the item with the newest recorded date.
-    function resourceTimestamp(resource, dateFields) {
-      for (var i = 0; i < dateFields.length; i += 1) {
-        var value = dateFields[i].split(".").reduce(function (current, key) {
-          return current && current[key];
-        }, resource);
-        var timestamp = value ? Date.parse(value) : NaN;
-        if (Number.isFinite(timestamp)) return timestamp;
-      }
-      return 0;
     }
 
     // This checks Observation.code against the requested LOINC codes; the student should see only matching results.
